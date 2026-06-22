@@ -153,6 +153,7 @@ class VideoTrim(BaseModel):
 class ProcessRequest(BaseModel):
     videos: List[VideoTrim]
     output_name: str
+    reencode: bool = False
 
 
 @app.post("/api/process")
@@ -165,7 +166,7 @@ async def start_process(req: ProcessRequest):
 
     t = threading.Thread(
         target=run_ffmpeg_job,
-        args=(job_id, req.videos, req.output_name),
+        args=(job_id, req.videos, req.output_name, req.reencode),
         daemon=True
     )
     t.start()
@@ -181,14 +182,13 @@ async def get_job_status(job_id: str):
     return job
 
 
-def run_ffmpeg_job(job_id: str, videos: List[VideoTrim], output_name: str):
+def run_ffmpeg_job(job_id: str, videos: List[VideoTrim], output_name: str, reencode: bool = False):
     segments: List[Path] = []
     concat_file = TEMP_DIR / f"concat_{job_id}.txt"
 
     try:
         total = len(videos)
 
-        # ── Step 1: cut each video to a temp segment ──────────────────────────
         for i, v in enumerate(videos):
             jobs[job_id] = {
                 "status": "processing",
@@ -202,18 +202,26 @@ def run_ffmpeg_job(job_id: str, videos: List[VideoTrim], output_name: str):
 
             cmd = ["ffmpeg", "-y"]
 
-            # Seek before input for speed; slightly imprecise at cut point but
-            # fast. For frame-accurate cuts replace -c copy below with encoding.
-            if v.start and v.start > 0:
-                cmd += ["-ss", str(v.start)]
+            if reencode:
+                # Frame-accurate: seek on output side (after -i), then encode
+                cmd += ["-i", v.path]
+                if v.start and v.start > 0:
+                    cmd += ["-ss", str(v.start)]
+                if v.end and v.end > 0:
+                    duration = (v.end - v.start) if (v.start and v.start > 0) else v.end
+                    cmd += ["-t", str(duration)]
+                cmd += ["-c:v", "libx264", "-c:a", "aac", "-preset", "fast"]
+            else:
+                # Fast: keyframe-accurate, stream copy
+                if v.start and v.start > 0:
+                    cmd += ["-ss", str(v.start)]
+                cmd += ["-i", v.path]
+                if v.end and v.end > 0:
+                    duration = (v.end - v.start) if (v.start and v.start > 0) else v.end
+                    cmd += ["-t", str(duration)]
+                cmd += ["-c", "copy", "-avoid_negative_ts", "make_zero"]
 
-            cmd += ["-i", v.path]
-
-            if v.end and v.end > 0:
-                duration = (v.end - v.start) if (v.start and v.start > 0) else v.end
-                cmd += ["-t", str(duration)]
-
-            cmd += ["-c", "copy", "-avoid_negative_ts", "make_zero", str(seg_path)]
+            cmd += [str(seg_path)]
 
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
             if result.returncode != 0:
@@ -224,7 +232,6 @@ def run_ffmpeg_job(job_id: str, videos: List[VideoTrim], output_name: str):
                 }
                 return
 
-        # ── Step 2: write concat list ──────────────────────────────────────────
         jobs[job_id]["message"] = "Concatenating…"
         jobs[job_id]["progress"] = 85
 
@@ -232,7 +239,6 @@ def run_ffmpeg_job(job_id: str, videos: List[VideoTrim], output_name: str):
             for seg in segments:
                 f.write(f"file '{seg}'\n")
 
-        # ── Step 3: concat into final file ────────────────────────────────────
         if not any(output_name.endswith(ext) for ext in (".mp4", ".mkv", ".avi")):
             output_name += ".mp4"
 
