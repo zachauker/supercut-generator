@@ -403,6 +403,30 @@ body {
 .vcard[draggable="true"]:active { cursor: grabbing; }
 .vcard.drag-over { border-color: var(--accent); background: #172031; outline: 2px dashed var(--accent); }
 .vcard.dragging { opacity: .4; }
+
+/* ── Re-encode toggle ── */
+.encode-toggle {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.encode-btn {
+    background: var(--surface2);
+    color: var(--muted);
+    border: none;
+    padding: 7px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+    white-space: nowrap;
+}
+.encode-btn.active {
+    background: var(--accent);
+    color: #fff;
+}
+.encode-btn:first-child { border-right: 1px solid var(--border); }
 </style>
 </head>
 <body>
@@ -464,6 +488,10 @@ body {
     <span class="out-label">Output:</span>
     <input id="outName" class="out-input" type="text" placeholder="my_supercut">
     <span class="out-ext">.mp4</span>
+    <div class="encode-toggle" title="Fast: keyframe-accurate copy&#10;Accurate: frame-perfect re-encode (slower)">
+        <button class="encode-btn active" id="btnFast" onclick="setEncodeMode(false)">⚡ Fast</button>
+        <button class="encode-btn"        id="btnAccurate" onclick="setEncodeMode(true)">🎯 Accurate</button>
+    </div>
     <button id="genBtn" class="btn-gen" onclick="generate()" disabled>Generate Supercut</button>
 </div>
 
@@ -478,8 +506,15 @@ body {
 let videos   = [];   // [{name, path, duration, start, end}]
 let active   = null; // index of video currently in player
 let pollId   = null;
+let reencodeMode = false;
 
 const player = document.getElementById('player');
+
+function setEncodeMode(accurate) {
+    reencodeMode = accurate;
+    document.getElementById('btnFast').classList.toggle('active', !accurate);
+    document.getElementById('btnAccurate').classList.toggle('active', accurate);
+}
 
 // ─── Folder Browser ──────────────────────────────────────────────────────────
 let browserOpen = false;
@@ -861,7 +896,8 @@ async function generate() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 videos: videos.map(v => ({ path: v.path, start: v.start, end: v.end })),
-                output_name: name
+                output_name: name,
+                reencode: reencodeMode
             })
         });
         const data = await res.json();
