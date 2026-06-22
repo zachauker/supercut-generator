@@ -978,10 +978,12 @@ async function generate() {
         } else {
             setStatus(`Error: ${JSON.stringify(data)}`, 'err');
             document.getElementById('genBtn').disabled = false;
+            document.getElementById('cancelBtn').style.display = 'none';
         }
     } catch(e) {
         setStatus(`Error: ${e.message}`, 'err');
         document.getElementById('genBtn').disabled = false;
+        document.getElementById('cancelBtn').style.display = 'none';
     }
 }
 
