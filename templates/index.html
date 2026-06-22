@@ -427,6 +427,24 @@ body {
     color: #fff;
 }
 .encode-btn:first-child { border-right: 1px solid var(--border); }
+
+.loading-placeholder {
+    padding: 32px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+}
 </style>
 </head>
 <body>
@@ -647,18 +665,29 @@ function setStatus(msg, type) {
 async function loadFiles() {
     const folder = document.getElementById('folderInput').value.trim();
     if (!folder) return;
-    setStatus('Loading…', 'spin');
+
+    // Disable controls during load
+    document.getElementById('folderInput').disabled = true;
+    document.querySelector('.folder-row .btn-primary').disabled = true;
+    document.querySelector('.folder-row .btn:not(.btn-primary)').disabled = true;
     document.getElementById('genBtn').disabled = true;
+    document.getElementById('videoList').innerHTML =
+        '<div class="loading-placeholder"><span class="spinner"></span>Loading videos…</div>';
+    setStatus('Loading…', 'spin');
 
     try {
-        const res  = await fetch(`/api/files?folder=${encodeURIComponent(folder)}`);
+        const res = await fetch(`/api/files?folder=${encodeURIComponent(folder)}`);
+
         if (!res.ok) {
             const err = await res.json();
             setStatus(`Error: ${err.detail}`, 'err');
+            document.getElementById('videoList').innerHTML = '<div class="empty">Failed to load folder</div>';
             return;
         }
+
         const data = await res.json();
         videos = data.files.map(f => ({ ...f, start: null, end: null }));
+        active = null;
         render();
 
         if (!videos.length) {
@@ -670,7 +699,6 @@ async function loadFiles() {
         document.getElementById('listMeta').textContent = `${videos.length} video${videos.length !== 1 ? 's' : ''}`;
         document.getElementById('genBtn').disabled = false;
 
-        // Suggest output name from folder
         const base = folder.split('/').filter(Boolean).pop() || 'supercut';
         document.getElementById('outName').value = base + '_supercut';
 
@@ -678,6 +706,11 @@ async function loadFiles() {
         setStatus(`Loaded ${videos.length} videos — click a card to preview, then mark trim points`);
     } catch(e) {
         setStatus(`Network error: ${e.message}`, 'err');
+        document.getElementById('videoList').innerHTML = '<div class="empty">Network error</div>';
+    } finally {
+        document.getElementById('folderInput').disabled = false;
+        document.querySelector('.folder-row .btn-primary').disabled = false;
+        document.querySelector('.folder-row .btn:not(.btn-primary)').disabled = false;
     }
 }
 
