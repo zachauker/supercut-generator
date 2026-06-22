@@ -428,6 +428,33 @@ body {
 }
 .encode-btn:first-child { border-right: 1px solid var(--border); }
 
+/* ── Progress bar ── */
+.progress-bar-wrap {
+    height: 3px;
+    background: var(--border);
+    flex-shrink: 0;
+}
+.progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width .4s ease;
+}
+
+/* ── Cancel button ── */
+.btn-cancel {
+    margin-left: auto;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.btn-cancel:hover { color: var(--red); border-color: var(--red); }
+
 .loading-placeholder {
     padding: 32px;
     text-align: center;
@@ -513,10 +540,16 @@ body {
     <button id="genBtn" class="btn-gen" onclick="generate()" disabled>Generate Supercut</button>
 </div>
 
+<!-- Progress bar -->
+<div class="progress-bar-wrap" id="progressWrap">
+    <div class="progress-bar-fill" id="progressFill"></div>
+</div>
+
 <!-- Status bar -->
 <div class="status" id="status">
     <span class="dot" id="dot"></span>
     <span id="statusMsg">Ready — load a folder to begin</span>
+    <button class="btn-cancel" id="cancelBtn" onclick="cancelJob()" style="display:none">✕ Cancel</button>
 </div>
 
 <script>
@@ -659,6 +692,10 @@ function setStatus(msg, type) {
     document.getElementById('statusMsg').textContent = msg;
     const dot = document.getElementById('dot');
     dot.className = 'dot' + (type ? ' ' + type : '');
+}
+
+function setProgress(pct) {
+    document.getElementById('progressFill').style.width = (pct ?? 0) + '%';
 }
 
 // ─── Load files ──────────────────────────────────────────────────────────────
@@ -922,6 +959,8 @@ async function generate() {
 
     document.getElementById('genBtn').disabled = true;
     setStatus('Sending job to server…', 'spin');
+    setProgress(0);
+    document.getElementById('cancelBtn').style.display = 'inline-block';
 
     try {
         const res = await fetch('/api/process', {
@@ -955,28 +994,47 @@ function pollJob(jobId) {
                 clearInterval(pollId);
                 setStatus(`Poll error: server returned ${res.status}`, 'err');
                 document.getElementById('genBtn').disabled = false;
+                document.getElementById('cancelBtn').style.display = 'none';
                 return;
             }
             const job = await res.json();
-            const pct = job.progress != null ? ` (${job.progress}%)` : '';
+            const pct = job.progress ?? 0;
+            setProgress(pct);
 
             if (job.status === 'done') {
                 clearInterval(pollId);
+                setProgress(100);
                 setStatus(`✓ ${job.message}`, 'ok');
                 document.getElementById('genBtn').disabled = false;
+                document.getElementById('cancelBtn').style.display = 'none';
             } else if (job.status === 'error') {
                 clearInterval(pollId);
-                setStatus(`✗ ${job.message}`, 'err');
+                setProgress(0);
+                const statusEl = document.getElementById('statusMsg');
+                statusEl.textContent = `✗ ${job.message.split('\n')[0]}`;
+                statusEl.title = job.message;
+                document.getElementById('dot').className = 'dot err';
                 document.getElementById('genBtn').disabled = false;
+                document.getElementById('cancelBtn').style.display = 'none';
             } else {
-                setStatus(job.message + pct, 'spin');
+                setStatus(job.message + ` (${pct}%)`, 'spin');
             }
         } catch(e) {
             clearInterval(pollId);
             setStatus(`Poll error: ${e.message}`, 'err');
             document.getElementById('genBtn').disabled = false;
+            document.getElementById('cancelBtn').style.display = 'none';
         }
     }, 1500);
+}
+
+function cancelJob() {
+    if (pollId) clearInterval(pollId);
+    pollId = null;
+    setProgress(0);
+    setStatus('Job cancelled (still running on server)', '');
+    document.getElementById('genBtn').disabled = false;
+    document.getElementById('cancelBtn').style.display = 'none';
 }
 </script>
 </body>
