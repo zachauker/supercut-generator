@@ -41,12 +41,17 @@ async def index():
 
 @app.get("/api/files")
 async def list_files(folder: str):
-    path = Path(folder)
-    if not path.exists() or not path.is_dir():
+    requested = Path(folder).resolve()
+    try:
+        requested.relative_to(VIDEOS_ROOT.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Path is outside /videos")
+
+    if not requested.exists() or not requested.is_dir():
         raise HTTPException(status_code=404, detail=f"Directory not found: {folder}")
 
     files = sorted(
-        [f for f in path.iterdir() if f.is_file() and f.suffix.lower() in VIDEO_EXTENSIONS],
+        [f for f in requested.iterdir() if f.is_file() and f.suffix.lower() in VIDEO_EXTENSIONS],
         key=lambda f: f.name
     )
 
