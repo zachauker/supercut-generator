@@ -185,6 +185,30 @@ body {
 }
 .vdur { font-size: 11px; color: var(--muted); flex-shrink: 0; }
 
+.reorder-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+}
+.btn-reorder {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    width: 20px;
+    height: 18px;
+    border-radius: 3px;
+    font-size: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    padding: 0;
+}
+.btn-reorder:hover { color: var(--text); border-color: #555; }
+.btn-reorder:disabled { opacity: .2; cursor: default; }
+
 .trim-row {
     display: flex;
     align-items: center;
@@ -653,6 +677,10 @@ function render() {
                 <span class="vnum">#${i+1}</span>
                 <span class="vname" title="${v.name}">${v.name}</span>
                 <span class="vdur">${fmtDur(v.duration)}</span>
+                <div class="reorder-btns" onclick="event.stopPropagation()">
+                    <button class="btn-reorder" onclick="moveVideo(${i},-1)" ${i===0?'disabled':''} title="Move up">▲</button>
+                    <button class="btn-reorder" onclick="moveVideo(${i},1)"  ${i===videos.length-1?'disabled':''} title="Move down">▼</button>
+                </div>
             </div>
             <div class="trim-row">
                 <span class="tlabel">Start</span>
@@ -751,6 +779,16 @@ function updateBar(i) {
 function clearTrim(i) {
     videos[i].start = null;
     videos[i].end   = null;
+    render();
+}
+
+// ─── Reordering ──────────────────────────────────────────────────────────────
+function moveVideo(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= videos.length) return;
+    [videos[i], videos[j]] = [videos[j], videos[i]];
+    if (active === i) active = j;
+    else if (active === j) active = i;
     render();
 }
 
