@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supercut Creator</title>
+<style>
+:root {
+    --bg:       #111;
+    --surface:  #1c1c1c;
+    --surface2: #252525;
+    --border:   #333;
+    --accent:   #3b82f6;
+    --accent2:  #2563eb;
+    --text:     #e2e2e2;
+    --muted:    #777;
+    --green:    #22c55e;
+    --amber:    #f59e0b;
+    --red:      #ef4444;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 14px;
+}
+
+/* ── Header ── */
+.header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+}
+.logo { font-size: 16px; font-weight: 700; white-space: nowrap; letter-spacing: -.3px; }
+.folder-row { display: flex; gap: 8px; flex: 1; }
+.folder-row input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 11px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+.folder-row input:focus { outline: none; border-color: var(--accent); }
+.btn {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 13px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color .15s, color .15s;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+
+/* ── Main 2-col ── */
+.main {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    flex: 1;
+    overflow: hidden;
+}
+
+/* ── Left: video list ── */
+.list-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.list-meta {
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.video-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+/* ── Video card ── */
+.vcard {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color .15s;
+}
+.vcard:hover   { border-color: #555; }
+.vcard.active  { border-color: var(--accent); background: #172031; }
+.vcard-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+}
+.vnum {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+.vname {
+    font-size: 12px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+}
+.vdur { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+
+.trim-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+}
+.tlabel { font-size: 11px; color: var(--muted); width: 32px; flex-shrink: 0; }
+.tinput {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 7px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: monospace;
+    width: 92px;
+}
+.tinput:focus { outline: none; border-color: var(--accent); }
+.btn-set {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.btn-set:hover { background: var(--accent2); }
+.btn-x {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 1;
+}
+.btn-x:hover { color: var(--red); border-color: var(--red); }
+
+.trim-bar {
+    margin-top: 8px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+}
+.trim-bar-fill {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: left .15s, width .15s;
+}
+
+/* ── Right: player ── */
+.player-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #000;
+}
+.player-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+}
+.player-placeholder {
+    text-align: center;
+    color: var(--muted);
+}
+.player-placeholder svg { width: 52px; height: 52px; opacity: .2; margin-bottom: 10px; }
+.player-placeholder p { font-size: 13px; }
+#player { max-width: 100%; max-height: 100%; display: none; }
+
+.player-controls {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 10px 16px;
+    flex-shrink: 0;
+}
+.pinfo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 9px;
+}
+.ptime {
+    font-family: monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+.pname {
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mark-btns { display: flex; gap: 8px; }
+.btn-mark {
+    padding: 7px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .1s;
+}
+.btn-mark:hover { filter: brightness(1.15); }
+.btn-mark-s { background: var(--green); color: #0a1a0a; }
+.btn-mark-e { background: var(--amber); color: #1a1200; }
+.tip { font-size: 11px; color: var(--muted); margin-left: auto; text-align: right; line-height: 1.5; }
+
+/* ── Footer ── */
+.footer {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+.out-label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.out-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 11px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+.out-input:focus { outline: none; border-color: var(--accent); }
+.out-ext { font-size: 13px; color: var(--muted); }
+.btn-gen {
+    background: var(--green);
+    color: #0a1a0a;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: filter .1s;
+}
+.btn-gen:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-gen:disabled { opacity: .45; cursor: default; }
+
+/* ── Status ── */
+.status {
+    padding: 6px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 30px;
+    flex-shrink: 0;
+    background: var(--bg);
+}
+.dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--muted);
+}
+.dot.spin { background: var(--accent); animation: blink 1s infinite; }
+.dot.ok   { background: var(--green); }
+.dot.err  { background: var(--red); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+.empty { padding: 32px; text-align: center; color: var(--muted); font-size: 13px; }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+    <span class="logo">🎬 Supercut</span>
+    <div class="folder-row">
+        <input id="folderInput" type="text" placeholder="/videos/PlaylistFolder" value="/videos"
+               onkeydown="if(event.key==='Enter') loadFiles()">
+        <button class="btn btn-primary" onclick="loadFiles()">Load Videos</button>
+    </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+    <!-- Left: list -->
+    <div class="list-panel">
+        <div class="list-meta">
+            <span id="listMeta">No folder loaded</span>
+            <span id="listDur" style="color:var(--muted)"></span>
+        </div>
+        <div class="video-list" id="videoList">
+            <div class="empty">Enter a folder path above and click Load Videos</div>
+        </div>
+    </div>
+
+    <!-- Right: player -->
+    <div class="player-panel">
+        <div class="player-area">
+            <div class="player-placeholder" id="placeholder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+                    <path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
+                </svg>
+                <p>Click a video card to preview</p>
+            </div>
+            <video id="player" controls></video>
+        </div>
+        <div class="player-controls">
+            <div class="pinfo">
+                <span class="ptime" id="ptime">0:00:00.0</span>
+                <span class="pname" id="pname">No video loaded</span>
+            </div>
+            <div class="mark-btns">
+                <button class="btn-mark btn-mark-s" onclick="markPoint('start')" title="Set start trim for active video">▶ Mark Start</button>
+                <button class="btn-mark btn-mark-e" onclick="markPoint('end')"   title="Set end trim for active video">◼ Mark End</button>
+                <span class="tip">Seek to an outro card,<br>then click Mark End</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+    <span class="out-label">Output:</span>
+    <input id="outName" class="out-input" type="text" placeholder="my_supercut">
+    <span class="out-ext">.mp4</span>
+    <button id="genBtn" class="btn-gen" onclick="generate()" disabled>Generate Supercut</button>
+</div>
+
+<!-- Status bar -->
+<div class="status" id="status">
+    <span class="dot" id="dot"></span>
+    <span id="statusMsg">Ready — load a folder to begin</span>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let videos   = [];   // [{name, path, duration, start, end}]
+let active   = null; // index of video currently in player
+let pollId   = null;
+
+const player = document.getElementById('player');
+
+// ─── Formatting ──────────────────────────────────────────────────────────────
+function toTime(s) {
+    if (s == null || isNaN(s)) return '';
+    const h  = Math.floor(s / 3600);
+    const m  = Math.floor((s % 3600) / 60);
+    const sc = (s % 60).toFixed(1);
+    return `${h}:${pad(m)}:${sc < 10 ? '0' + sc : sc}`;
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function fromTime(str) {
+    if (!str || !str.trim()) return null;
+    const p = str.trim().split(':').map(Number);
+    if (p.length === 3) return p[0]*3600 + p[1]*60 + p[2];
+    if (p.length === 2) return p[0]*60   + p[1];
+    return parseFloat(p[0]) || null;
+}
+
+function fmtDur(s) {
+    if (!s) return '?';
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sc = Math.floor(s % 60);
+    if (h) return `${h}:${pad(m)}:${pad(sc)}`;
+    return `${m}:${pad(sc)}`;
+}
+
+function totalKept() {
+    return videos.reduce((sum, v) => {
+        const s = v.start || 0;
+        const e = v.end   || v.duration || 0;
+        return sum + Math.max(0, e - s);
+    }, 0);
+}
+
+// ─── Status ──────────────────────────────────────────────────────────────────
+function setStatus(msg, type) {
+    document.getElementById('statusMsg').textContent = msg;
+    const dot = document.getElementById('dot');
+    dot.className = 'dot' + (type ? ' ' + type : '');
+}
+
+// ─── Load files ──────────────────────────────────────────────────────────────
+async function loadFiles() {
+    const folder = document.getElementById('folderInput').value.trim();
+    if (!folder) return;
+    setStatus('Loading…', 'spin');
+    document.getElementById('genBtn').disabled = true;
+
+    try {
+        const res  = await fetch(`/api/files?folder=${encodeURIComponent(folder)}`);
+        if (!res.ok) {
+            const err = await res.json();
+            setStatus(`Error: ${err.detail}`, 'err');
+            return;
+        }
+        const data = await res.json();
+        videos = data.files.map(f => ({ ...f, start: null, end: null }));
+        render();
+
+        if (!videos.length) {
+            setStatus('No video files found in that folder', 'err');
+            document.getElementById('listMeta').textContent = '0 videos found';
+            return;
+        }
+
+        document.getElementById('listMeta').textContent = `${videos.length} video${videos.length !== 1 ? 's' : ''}`;
+        document.getElementById('genBtn').disabled = false;
+
+        // Suggest output name from folder
+        const base = folder.split('/').filter(Boolean).pop() || 'supercut';
+        document.getElementById('outName').value = base + '_supercut';
+
+        updateDurLabel();
+        setStatus(`Loaded ${videos.length} videos — click a card to preview, then mark trim points`);
+    } catch(e) {
+        setStatus(`Network error: ${e.message}`, 'err');
+    }
+}
+
+function updateDurLabel() {
+    const dur = videos.reduce((s, v) => s + (v.duration || 0), 0);
+    const kept = totalKept();
+    const durEl = document.getElementById('listDur');
+    if (dur > 0) {
+        durEl.textContent = kept > 0
+            ? `${fmtDur(kept)} / ${fmtDur(dur)}`
+            : fmtDur(dur);
+    }
+}
+
+// ─── Render list ─────────────────────────────────────────────────────────────
+function render() {
+    const list = document.getElementById('videoList');
+    if (!videos.length) {
+        list.innerHTML = '<div class="empty">No video files found</div>';
+        return;
+    }
+
+    list.innerHTML = videos.map((v, i) => {
+        const sVal = v.start != null ? toTime(v.start) : '';
+        const eVal = v.end   != null ? toTime(v.end)   : '';
+
+        // Trim bar math
+        const dur  = v.duration || 0;
+        const s    = v.start    || 0;
+        const e    = v.end      != null ? v.end : dur;
+        const pct  = dur > 0 ? (s / dur * 100).toFixed(1)         : 0;
+        const wPct = dur > 0 ? ((e - s) / dur * 100).toFixed(1)   : 100;
+
+        return `
+        <div class="vcard${i === active ? ' active' : ''}" id="vc${i}" onclick="selectVideo(${i})">
+            <div class="vcard-top">
+                <span class="vnum">#${i+1}</span>
+                <span class="vname" title="${v.name}">${v.name}</span>
+                <span class="vdur">${fmtDur(v.duration)}</span>
+            </div>
+            <div class="trim-row">
+                <span class="tlabel">Start</span>
+                <input class="tinput" id="si${i}" type="text" value="${sVal}" placeholder="0:00:00.0"
+                    onclick="event.stopPropagation()"
+                    onchange="writeTrim(${i},'start',this.value)">
+                <button class="btn-set" title="Set to current player position"
+                    onclick="event.stopPropagation(); setNow(${i},'start')">Set ↑</button>
+            </div>
+            <div class="trim-row">
+                <span class="tlabel">End</span>
+                <input class="tinput" id="ei${i}" type="text" value="${eVal}" placeholder="full"
+                    onclick="event.stopPropagation()"
+                    onchange="writeTrim(${i},'end',this.value)">
+                <button class="btn-set" title="Set to current player position"
+                    onclick="event.stopPropagation(); setNow(${i},'end')">Set ↑</button>
+                <button class="btn-x" title="Clear trim points"
+                    onclick="event.stopPropagation(); clearTrim(${i})">✕</button>
+            </div>
+            <div class="trim-bar">
+                <div class="trim-bar-fill" style="left:${pct}%;width:${Math.min(parseFloat(wPct), 100-parseFloat(pct))}%"></div>
+            </div>
+        </div>`;
+    }).join('');
+
+    updateDurLabel();
+}
+
+// ─── Player ──────────────────────────────────────────────────────────────────
+function selectVideo(i) {
+    active = i;
+    const v = videos[i];
+
+    player.src = `/video?path=${encodeURIComponent(v.path)}`;
+    player.style.display = 'block';
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('pname').textContent = v.name;
+
+    player.onloadedmetadata = () => {
+        if (!v.duration) videos[i].duration = player.duration;
+        if (v.start != null) player.currentTime = v.start;
+        render();
+    };
+
+    render();
+    // Scroll card into view
+    const card = document.getElementById(`vc${i}`);
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+player.addEventListener('timeupdate', () => {
+    document.getElementById('ptime').textContent = toTime(player.currentTime);
+});
+
+// ─── Mark buttons (player footer) ────────────────────────────────────────────
+function markPoint(field) {
+    if (active === null) { setStatus('Select a video first', 'err'); return; }
+    videos[active][field] = player.currentTime;
+    render();
+    setStatus(`${field === 'start' ? 'Start' : 'End'} trim set for: ${videos[active].name}`);
+}
+
+// ─── Inline "Set ↑" buttons ──────────────────────────────────────────────────
+function setNow(i, field) {
+    if (!player.src || player.readyState < 1) {
+        setStatus('Load the video in the player first', 'err');
+        return;
+    }
+    videos[i][field] = player.currentTime;
+    active = i;
+    render();
+}
+
+// ─── Input editing ───────────────────────────────────────────────────────────
+function writeTrim(i, field, val) {
+    videos[i][field] = fromTime(val);
+    // Re-render just the bar (avoid full re-render which loses focus)
+    updateBar(i);
+    updateDurLabel();
+}
+
+function updateBar(i) {
+    const v   = videos[i];
+    const dur = v.duration || 0;
+    const s   = v.start    || 0;
+    const e   = v.end      != null ? v.end : dur;
+    const pct  = dur > 0 ? (s / dur * 100).toFixed(1) : 0;
+    const wPct = dur > 0 ? ((e - s) / dur * 100).toFixed(1) : 100;
+    const bar  = document.querySelector(`#vc${i} .trim-bar-fill`);
+    if (bar) {
+        bar.style.left  = pct + '%';
+        bar.style.width = Math.min(parseFloat(wPct), 100 - parseFloat(pct)) + '%';
+    }
+}
+
+function clearTrim(i) {
+    videos[i].start = null;
+    videos[i].end   = null;
+    render();
+}
+
+// ─── Generate ────────────────────────────────────────────────────────────────
+async function generate() {
+    const name = document.getElementById('outName').value.trim();
+    if (!name)            { setStatus('Enter an output filename', 'err'); return; }
+    if (!videos.length)   { setStatus('No videos loaded', 'err'); return; }
+
+    document.getElementById('genBtn').disabled = true;
+    setStatus('Sending job to server…', 'spin');
+
+    try {
+        const res = await fetch('/api/process', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                videos: videos.map(v => ({ path: v.path, start: v.start, end: v.end })),
+                output_name: name
+            })
+        });
+        const data = await res.json();
+        if (data.job_id) {
+            pollJob(data.job_id);
+        } else {
+            setStatus(`Error: ${JSON.stringify(data)}`, 'err');
+            document.getElementById('genBtn').disabled = false;
+        }
+    } catch(e) {
+        setStatus(`Error: ${e.message}`, 'err');
+        document.getElementById('genBtn').disabled = false;
+    }
+}
+
+function pollJob(jobId) {
+    if (pollId) clearInterval(pollId);
+    pollId = setInterval(async () => {
+        try {
+            const res = await fetch(`/api/job/${jobId}`);
+            if (!res.ok) {
+                clearInterval(pollId);
+                setStatus(`Poll error: server returned ${res.status}`, 'err');
+                document.getElementById('genBtn').disabled = false;
+                return;
+            }
+            const job = await res.json();
+            const pct = job.progress != null ? ` (${job.progress}%)` : '';
+
+            if (job.status === 'done') {
+                clearInterval(pollId);
+                setStatus(`✓ ${job.message}`, 'ok');
+                document.getElementById('genBtn').disabled = false;
+            } else if (job.status === 'error') {
+                clearInterval(pollId);
+                setStatus(`✗ ${job.message}`, 'err');
+                document.getElementById('genBtn').disabled = false;
+            } else {
+                setStatus(job.message + pct, 'spin');
+            }
+        } catch(e) {
+            clearInterval(pollId);
+            setStatus(`Poll error: ${e.message}`, 'err');
+            document.getElementById('genBtn').disabled = false;
+        }
+    }, 1500);
+}
+</script>
+</body>
+</html>
