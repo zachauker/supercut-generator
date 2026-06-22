@@ -479,7 +479,7 @@ async function openBrowser(path) {
         const data = await res.json();
         renderBrowser(data);
     } catch(e) {
-        dropdown.innerHTML = `<div class="folder-dropdown-empty">Error: ${e.message}</div>`;
+        dropdown.innerHTML = `<div class="folder-dropdown-empty">Error: ${escHtml(e.message)}</div>`;
     }
 }
 
@@ -488,20 +488,22 @@ function renderBrowser(data) {
     let html = '';
 
     if (data.parent) {
-        html += `<div class="folder-dropdown-row" onclick="drillBrowser('${escHtml(data.parent)}')">
+        const jsParent = JSON.stringify(data.parent);
+        html += `<div class="folder-dropdown-row" onclick="drillBrowser(${jsParent})">
             <span>▲ ..</span>
         </div>`;
     }
 
-    if (!data.dirs.length && !data.parent) {
+    if (!data.dirs.length) {
         html += '<div class="folder-dropdown-empty">No subfolders</div>';
     }
 
     for (const dir of data.dirs) {
         const fullPath = data.path.replace(/\/$/, '') + '/' + dir;
+        const jsPath = JSON.stringify(fullPath);
         html += `<div class="folder-dropdown-row">
-            <span onclick="drillBrowser('${escHtml(fullPath)}')">📁 ${escHtml(dir)}</span>
-            <span class="load-btn" onclick="loadFromBrowser('${escHtml(fullPath)}')">Load →</span>
+            <span onclick="drillBrowser(${jsPath})">📁 ${escHtml(dir)}</span>
+            <span class="load-btn" onclick="loadFromBrowser(${jsPath})">Load →</span>
         </div>`;
     }
 
