@@ -62,6 +62,30 @@ async def list_files(folder: str):
     return {"files": results, "count": len(results)}
 
 
+VIDEOS_ROOT = Path("/videos")
+
+
+@app.get("/api/dirs")
+async def list_dirs(path: str = "/videos"):
+    requested = Path(path).resolve()
+    # Prevent traversal outside /videos
+    try:
+        requested.relative_to(VIDEOS_ROOT.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Path is outside /videos")
+
+    if not requested.exists() or not requested.is_dir():
+        raise HTTPException(status_code=404, detail=f"Directory not found: {path}")
+
+    dirs = sorted(
+        [d.name for d in requested.iterdir() if d.is_dir() and not d.name.startswith('.')],
+    )
+
+    parent = str(requested.parent) if requested != VIDEOS_ROOT.resolve() else None
+
+    return {"path": str(requested), "dirs": dirs, "parent": parent}
+
+
 @app.get("/video")
 async def stream_video(path: str, request: Request):
     """Range-aware video streaming so the HTML5 player can seek."""
