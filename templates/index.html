@@ -398,6 +398,11 @@ body {
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.vcard[draggable="true"] { cursor: grab; }
+.vcard[draggable="true"]:active { cursor: grabbing; }
+.vcard.drag-over { border-color: var(--accent); background: #172031; outline: 2px dashed var(--accent); }
+.vcard.dragging { opacity: .4; }
 </style>
 </head>
 <body>
@@ -672,7 +677,14 @@ function render() {
         const wPct = dur > 0 ? ((e - s) / dur * 100).toFixed(1)   : 100;
 
         return `
-        <div class="vcard${i === active ? ' active' : ''}" id="vc${i}" onclick="selectVideo(${i})">
+        <div class="vcard${i === active ? ' active' : ''}" id="vc${i}"
+             draggable="true"
+             onclick="selectVideo(${i})"
+             ondragstart="dragStart(event,${i})"
+             ondragover="dragOver(event,${i})"
+             ondragleave="dragLeave(event)"
+             ondrop="dragDrop(event,${i})"
+             ondragend="dragEnd(event)">
             <div class="vcard-top">
                 <span class="vnum">#${i+1}</span>
                 <span class="vname" title="${v.name}">${v.name}</span>
@@ -790,6 +802,48 @@ function moveVideo(i, dir) {
     if (active === i) active = j;
     else if (active === j) active = i;
     render();
+}
+
+let dragSrcIndex = null;
+
+function dragStart(e, i) {
+    dragSrcIndex = i;
+    e.dataTransfer.effectAllowed = 'move';
+    setTimeout(() => {
+        const el = document.getElementById(`vc${i}`);
+        if (el) el.classList.add('dragging');
+    }, 0);
+}
+
+function dragOver(e, i) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragSrcIndex === null || dragSrcIndex === i) return;
+    document.querySelectorAll('.vcard.drag-over').forEach(el => el.classList.remove('drag-over'));
+    const el = document.getElementById(`vc${i}`);
+    if (el) el.classList.add('drag-over');
+}
+
+function dragLeave(e) {
+    e.currentTarget.classList.remove('drag-over');
+}
+
+function dragDrop(e, i) {
+    e.preventDefault();
+    if (dragSrcIndex === null || dragSrcIndex === i) return;
+    const moved = videos.splice(dragSrcIndex, 1)[0];
+    videos.splice(i, 0, moved);
+    if (active === dragSrcIndex) active = i;
+    else if (active > dragSrcIndex && active <= i) active--;
+    else if (active < dragSrcIndex && active >= i) active++;
+    dragSrcIndex = null;
+    render();
+}
+
+function dragEnd(e) {
+    dragSrcIndex = null;
+    document.querySelectorAll('.vcard.dragging, .vcard.drag-over')
+        .forEach(el => el.classList.remove('dragging', 'drag-over'));
 }
 
 // ─── Generate ────────────────────────────────────────────────────────────────
