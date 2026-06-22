@@ -12,6 +12,7 @@ OUTPUT_DIR = Path("/output")
 OUTPUT_DIR.mkdir(exist_ok=True)
 TEMP_DIR = Path("/tmp/supercut")
 TEMP_DIR.mkdir(exist_ok=True)
+VIDEOS_ROOT = Path("/videos")
 
 jobs: dict = {}
 
@@ -67,8 +68,6 @@ async def list_files(folder: str):
     return {"files": results, "count": len(results)}
 
 
-VIDEOS_ROOT = Path("/videos")
-
 
 @app.get("/api/dirs")
 async def list_dirs(path: str = "/videos"):
@@ -94,7 +93,12 @@ async def list_dirs(path: str = "/videos"):
 @app.get("/video")
 async def stream_video(path: str, request: Request):
     """Range-aware video streaming so the HTML5 player can seek."""
-    file_path = Path(path)
+    file_path = Path(path).resolve()
+    try:
+        file_path.relative_to(VIDEOS_ROOT.resolve())
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Path is outside /videos")
+
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
 
@@ -243,6 +247,13 @@ def run_ffmpeg_job(job_id: str, videos: List[VideoTrim], output_name: str, reenc
             output_name += ".mp4"
 
         output_path = OUTPUT_DIR / output_name
+
+        # Guard: prevent output_name from escaping /output
+        try:
+            output_path.resolve().relative_to(OUTPUT_DIR.resolve())
+        except ValueError:
+            jobs[job_id] = {"status": "error", "message": "Invalid output filename", "output": None}
+            return
 
         cmd = [
             "ffmpeg", "-y",
