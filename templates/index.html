@@ -41,7 +41,7 @@ body {
     flex-shrink: 0;
 }
 .logo { font-size: 16px; font-weight: 700; white-space: nowrap; letter-spacing: -.3px; }
-.folder-row { display: flex; gap: 8px; flex: 1; }
+.folder-row { display: flex; gap: 8px; flex: 1; position: relative; }
 .folder-row input {
     flex: 1;
     background: var(--bg);
@@ -66,6 +66,54 @@ body {
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+
+/* ── Folder browser dropdown ── */
+.folder-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-top: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    z-index: 100;
+    max-height: 300px;
+    overflow-y: auto;
+    display: none;
+}
+.folder-dropdown.open { display: block; }
+.folder-dropdown-row {
+    display: flex;
+    align-items: center;
+    padding: 7px 12px;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text);
+    transition: background .1s;
+}
+.folder-dropdown-row:hover { background: var(--surface2); }
+.folder-dropdown-row .load-btn {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .1s;
+    white-space: nowrap;
+}
+.folder-dropdown-row:hover .load-btn {
+    opacity: 1;
+    pointer-events: auto;
+}
+.folder-dropdown-empty {
+    padding: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+}
 
 /* ── Main 2-col ── */
 .main {
@@ -336,7 +384,9 @@ body {
     <div class="folder-row">
         <input id="folderInput" type="text" placeholder="/videos/PlaylistFolder" value="/videos"
                onkeydown="if(event.key==='Enter') loadFiles()">
+        <button class="btn" onclick="toggleBrowser(event)" title="Browse folders">📁</button>
         <button class="btn btn-primary" onclick="loadFiles()">Load Videos</button>
+        <div class="folder-dropdown" id="folderDropdown"></div>
     </div>
 </div>
 
@@ -401,6 +451,89 @@ let active   = null; // index of video currently in player
 let pollId   = null;
 
 const player = document.getElementById('player');
+
+// ─── Folder Browser ──────────────────────────────────────────────────────────
+let browserOpen = false;
+
+function toggleBrowser(e) {
+    e.stopPropagation();
+    if (browserOpen) {
+        closeBrowser();
+    } else {
+        openBrowser(document.getElementById('folderInput').value.trim() || '/videos');
+    }
+}
+
+async function openBrowser(path) {
+    browserOpen = true;
+    const dropdown = document.getElementById('folderDropdown');
+    dropdown.innerHTML = '<div class="folder-dropdown-empty">Loading…</div>';
+    dropdown.classList.add('open');
+
+    try {
+        const res = await fetch(`/api/dirs?path=${encodeURIComponent(path)}`);
+        if (!res.ok) {
+            dropdown.innerHTML = '<div class="folder-dropdown-empty">Could not read folder</div>';
+            return;
+        }
+        const data = await res.json();
+        renderBrowser(data);
+    } catch(e) {
+        dropdown.innerHTML = `<div class="folder-dropdown-empty">Error: ${e.message}</div>`;
+    }
+}
+
+function renderBrowser(data) {
+    const dropdown = document.getElementById('folderDropdown');
+    let html = '';
+
+    if (data.parent) {
+        html += `<div class="folder-dropdown-row" onclick="drillBrowser('${escHtml(data.parent)}')">
+            <span>▲ ..</span>
+        </div>`;
+    }
+
+    if (!data.dirs.length && !data.parent) {
+        html += '<div class="folder-dropdown-empty">No subfolders</div>';
+    }
+
+    for (const dir of data.dirs) {
+        const fullPath = data.path.replace(/\/$/, '') + '/' + dir;
+        html += `<div class="folder-dropdown-row">
+            <span onclick="drillBrowser('${escHtml(fullPath)}')">📁 ${escHtml(dir)}</span>
+            <span class="load-btn" onclick="loadFromBrowser('${escHtml(fullPath)}')">Load →</span>
+        </div>`;
+    }
+
+    dropdown.innerHTML = html;
+    document.getElementById('folderInput').value = data.path;
+}
+
+function drillBrowser(path) {
+    openBrowser(path);
+}
+
+function loadFromBrowser(path) {
+    document.getElementById('folderInput').value = path;
+    closeBrowser();
+    loadFiles();
+}
+
+function closeBrowser() {
+    browserOpen = false;
+    document.getElementById('folderDropdown').classList.remove('open');
+}
+
+function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Close on outside click
+document.addEventListener('click', (e) => {
+    if (browserOpen && !document.getElementById('folderDropdown').contains(e.target)) {
+        closeBrowser();
+    }
+});
 
 // ─── Formatting ──────────────────────────────────────────────────────────────
 function toTime(s) {
