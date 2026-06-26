@@ -1,0 +1,10 @@
+services:
+  supercut:
+    build: .
+    container_name: supercut-creator
+    ports:
+      - "8001:8000"        # host:container — change 8001 if that port is taken
+    volumes:
+      - /mnt/user/Media/YouTube:/videos:ro     # your downloaded playlists (read-only)
+      - /mnt/user/Media/Supercuts:/output      # where finished supercuts are saved
+    restart: unless-stopped
